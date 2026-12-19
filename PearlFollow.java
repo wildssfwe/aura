@@ -133,6 +133,7 @@ public class PearlFollow {
                 p.setYaw(wantYaw);          // final correction so the throw is accurate
                 p.setPitch(wantPitch);
                 throwPearl(mc);
+                ActionLog.log("pearl_throw", p, String.format(java.util.Locale.ROOT, "goal=%.1f;%.1f;%.1f", goal.x, goal.y, goal.z));
                 state = State.IDLE;
             }
         }

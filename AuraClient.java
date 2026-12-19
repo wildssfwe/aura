@@ -20,6 +20,7 @@ public class AuraClient implements ClientModInitializer {
 
         Esp.init();
         PearlTarget.init();
+        Friends.init();
 
         ClientTickEvents.END_CLIENT_TICK.register(mc -> {
             while (toggleKey.wasPressed()) {

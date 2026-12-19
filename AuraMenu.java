@@ -3,6 +3,7 @@ package client.aura;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.screen.Screen;
 import net.minecraft.text.Text;
+import org.lwjgl.glfw.GLFW;
 
 /** Aura Client ClickGUI. Every setting exposed by the original menu remains available. */
 public class AuraMenu extends Screen {
@@ -23,9 +24,9 @@ public class AuraMenu extends Screen {
     }
 
     private int count() {
-        if (selectedTab == Tab.COMBAT) return 12;
+        if (selectedTab == Tab.COMBAT) return 15;
         if (selectedTab == Tab.VISUALS) return 6;
-        return 3;
+        return 4;
     }
 
     private String title() {
@@ -35,9 +36,9 @@ public class AuraMenu extends Screen {
     }
 
     private String name(int i) {
-        if (selectedTab == Tab.COMBAT) return new String[]{"KillAura", "Mode", "Attack range", "Rotation speed", "Target players", "Hostile mobs", "Rotate to target", "Wait for cooldown", "Line of sight", "Humanize", "Aim jitter", "Extra hit delay"}[i];
+        if (selectedTab == Tab.COMBAT) return new String[]{"KillAura", "Mode", "Attack range", "Rotation speed", "Target players", "Hostile mobs", "Rotate to target", "Wait for cooldown", "Line of sight", "Humanize", "Aim jitter", "Extra hit delay", "Target priority", "Attack FOV", "Crits only"}[i];
         if (selectedTab == Tab.VISUALS) return new String[]{"ESP", "ESP color", "Tracers", "ESP players", "ESP hostiles", "ESP other mobs"}[i];
-        return new String[]{"PearlTarget", "Include own pearls", "PearlFollow"}[i];
+        return new String[]{"PearlTarget", "Include own pearls", "PearlFollow", "Action log"}[i];
     }
 
     private String value(int i) {
@@ -55,6 +56,9 @@ public class AuraMenu extends Screen {
                 case 9: return onOff(KillAura.humanize);
                 case 10: return String.format("%.1f", KillAura.aimJitter);
                 case 11: return KillAura.maxExtraDelay + " ticks";
+                case 12: return KillAura.priority.toString();
+                case 13: return String.format("%.0f deg", KillAura.fov);
+                case 14: return onOff(KillAura.critsOnly);
             }
         } else if (selectedTab == Tab.VISUALS) {
             switch (i) {
@@ -70,15 +74,16 @@ public class AuraMenu extends Screen {
                 case 0: return onOff(PearlTarget.enabled);
                 case 1: return onOff(PearlTarget.includeOwn);
                 case 2: return onOff(PearlFollow.enabled) + "  •  " + PearlFollow.maxReactionTicks + " ticks";
+                case 3: return onOff(ActionLog.enabled);
             }
         }
         return "";
     }
 
     private String description(int i) {
-        if (selectedTab == Tab.COMBAT) return new String[]{"Automatic target attacks", "Switch LEGIT / HVH mode", "Maximum target distance", "Aim turn speed", "Include player entities", "Include hostile entities", "Turn toward selected target", "Respect attack cooldown", "Require visible target", "Add natural aim variation", "Random aim movement amount", "Random extra delay between hits"}[i];
+        if (selectedTab == Tab.COMBAT) return new String[]{"Automatic target attacks", "Switch LEGIT / HVH mode", "Maximum target distance", "Aim turn speed", "Include player entities", "Include hostile entities", "Turn toward selected target", "Respect attack cooldown", "Require visible target", "Add natural aim variation", "Random aim movement amount", "Random extra delay between hits", "Pick targets by distance / health / angle", "Only targets inside this view angle", "Hit only while falling (critical hits)"}[i];
         if (selectedTab == Tab.VISUALS) return new String[]{"Entity highlighting overlay", "Cycle available highlight colors", "Draw lines to entities", "Display player entities", "Display hostile mobs", "Display other living entities"}[i];
-        return new String[]{"Track thrown ender pearls", "Also show your own pearls", "Automatically react to other players' pearls"}[i];
+        return new String[]{"Track thrown ender pearls", "Also show your own pearls", "Left click: toggle  /  right click: reaction delay", "Write actions to aura-actions.csv"}[i];
     }
 
     private static String onOff(boolean b) { return b ? "ON" : "OFF"; }
@@ -88,11 +93,11 @@ public class AuraMenu extends Screen {
                 case 0: return KillAura.enabled; case 4: return KillAura.targetPlayers;
                 case 5: return KillAura.targetHostiles; case 6: return KillAura.rotate;
                 case 7: return KillAura.waitCooldown; case 8: return KillAura.requireLineOfSight;
-                case 9: return KillAura.humanize;
+                case 9: return KillAura.humanize; case 14: return KillAura.critsOnly;
             }
         } else if (selectedTab == Tab.VISUALS) {
             switch (i) { case 0: return Esp.enabled; case 2: return Esp.tracers; case 3: return Esp.players; case 4: return Esp.hostiles; case 5: return Esp.otherMobs; }
-        } else { if (i == 0) return PearlTarget.enabled; if (i == 1) return PearlTarget.includeOwn; if (i == 2) return PearlFollow.enabled; }
+        } else { if (i == 0) return PearlTarget.enabled; if (i == 1) return PearlTarget.includeOwn; if (i == 2) return PearlFollow.enabled; if (i == 3) return ActionLog.enabled; }
         return false;
     }
 
@@ -139,7 +144,7 @@ public class AuraMenu extends Screen {
     }
 
     private boolean isToggle(int i) {
-        if (selectedTab == Tab.COMBAT) return i == 0 || (i >= 4 && i <= 9);
+        if (selectedTab == Tab.COMBAT) return i == 0 || (i >= 4 && i <= 9) || i == 14;
         if (selectedTab == Tab.VISUALS) return i == 0 || i >= 2;
         return true;
     }
@@ -153,15 +158,21 @@ public class AuraMenu extends Screen {
     }
 
     @Override public boolean mouseClicked(double mx, double my, int button) {
-        if (button != 0) return super.mouseClicked(mx, my, button);
-        if (hit(mx,my,left+12,top+84,left+133,top+110)) { selectedTab=Tab.COMBAT; scroll=0; return true; }
-        if (hit(mx,my,left+12,top+116,left+133,top+142)) { selectedTab=Tab.VISUALS; scroll=0; return true; }
-        if (hit(mx,my,left+12,top+148,left+133,top+174)) { selectedTab=Tab.UTILITY; scroll=0; return true; }
+        if (button != 0 && button != 1) return super.mouseClicked(mx, my, button);
+        if (button == 0 && hit(mx,my,left+12,top+84,left+133,top+110)) { selectedTab=Tab.COMBAT; scroll=0; return true; }
+        if (button == 0 && hit(mx,my,left+12,top+116,left+133,top+142)) { selectedTab=Tab.VISUALS; scroll=0; return true; }
+        if (button == 0 && hit(mx,my,left+12,top+148,left+133,top+174)) { selectedTab=Tab.UTILITY; scroll=0; return true; }
         for (int i=0;i<count();i++) {
             int col=i%2,row=i/2-scroll;
             if (row<0 || row>=4) continue;
             int x=left+164+col*(COL_W+10), y=top+62+row*(CARD_H+CARD_GAP);
-            if (hit(mx,my,x,y,x+COL_W,y+CARD_H)) { activate(i); return true; }
+            if (hit(mx,my,x,y,x+COL_W,y+CARD_H)) {
+                if (button == 1) {
+                    if (selectedTab == Tab.UTILITY && i == 2)
+                        PearlFollow.maxReactionTicks = PearlFollow.maxReactionTicks >= 14 ? 3 : PearlFollow.maxReactionTicks + 1;
+                } else activate(i);
+                return true;
+            }
         }
         return super.mouseClicked(mx,my,button);
     }
@@ -181,6 +192,9 @@ public class AuraMenu extends Screen {
                 case 9: KillAura.humanize=!KillAura.humanize; break;
                 case 10: KillAura.aimJitter=KillAura.aimJitter>=4f?0f:KillAura.aimJitter+0.5f; break;
                 case 11: KillAura.maxExtraDelay=KillAura.maxExtraDelay>=5?0:KillAura.maxExtraDelay+1; break;
+                case 12: KillAura.priority=KillAura.Priority.values()[(KillAura.priority.ordinal()+1)%KillAura.Priority.values().length]; break;
+                case 13: KillAura.fov=KillAura.fov<=60f?360f:(KillAura.fov>=360f?180f:KillAura.fov-30f); break;
+                case 14: KillAura.critsOnly=!KillAura.critsOnly; break;
             }
         } else if (selectedTab == Tab.VISUALS) {
             switch(i) {
@@ -196,6 +210,7 @@ public class AuraMenu extends Screen {
                 case 0: PearlTarget.enabled=!PearlTarget.enabled; break;
                 case 1: PearlTarget.includeOwn=!PearlTarget.includeOwn; break;
                 case 2: PearlFollow.enabled=!PearlFollow.enabled; break;
+                case 3: ActionLog.enabled=!ActionLog.enabled; break;
             }
         }
     }
@@ -205,6 +220,10 @@ public class AuraMenu extends Screen {
         int max=Math.max(0,(count()+1)/2-4);
         scroll=(int)Math.max(0,Math.min(max,scroll-(verticalAmount>0?1:-1)));
         return true;
+    }
+    @Override public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
+        if (keyCode == GLFW.GLFW_KEY_RIGHT_SHIFT) { close(); return true; }
+        return super.keyPressed(keyCode, scanCode, modifiers);
     }
     @Override public boolean shouldPause() { return false; }
 }

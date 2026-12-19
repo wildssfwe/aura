@@ -1,0 +1,10 @@
+{
+  "schemaVersion": 1,
+  "id": "auraclient",
+  "version": "${version}",
+  "name": "Aura Client",
+  "description": "Simple utility client with KillAura",
+  "environment": "client",
+  "entrypoints": { "client": ["client.aura.AuraClient"] },
+  "depends": { "fabricloader": ">=0.16.0", "minecraft": "~1.21.1", "java": ">=21", "fabric-api": "*" }
+}
